@@ -191,7 +191,27 @@ footer{background:var(--surface);padding:48px 0 96px;border-top:1px solid var(--
 <section id="contact" class="alt center contact">
   <div class="wrap">
     <h2>נקבע תור?</h2>
-    <p class="muted">שלחי הודעה בוואטסאפ ונחזור אלייך עם מועדים פנויים.</p>
+    <p class="muted">השאירי פרטים ונחזור אלייך עם מועדים פנויים.</p>
+    <style>
+    #lead{max-width:420px;margin:20px auto 0;text-align:start}
+    #lead label{display:block;margin:0 0 12px;font-size:.95rem}
+    #lead input,#lead select,#lead textarea{width:100%;margin-top:4px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#4a2433;font:inherit}
+    #lead button{border:0;cursor:pointer;width:100%;font:inherit;font-weight:600}
+    #lead .hp{position:absolute;left:-9999px;height:0;overflow:hidden}
+    #lmsg{min-height:1.6em;margin:10px 0 0;text-align:center}
+    </style>
+    <div id="lead">
+      <label>שם מלא<input id="ln" type="text" required autocomplete="name"></label>
+      <label>טלפון<input id="lp" type="tel" required autocomplete="tel" dir="ltr" style="text-align:right"></label>
+      <label>שירות
+        <select id="ls"><option>הלחמת ריסים</option><option>הרמת ריסים</option><option>הרמת גבות</option><option>אחר</option></select>
+      </label>
+      <label>הודעה (לא חובה)<textarea id="lm" rows="3"></textarea></label>
+      <div class="hp" aria-hidden="true"><input id="lh" type="text" tabindex="-1" autocomplete="off"></div>
+      <button type="button" class="btn" id="lb">שליחה</button>
+      <p id="lmsg" role="status"></p>
+    </div>
+    <p class="muted">או שלחי הודעה בוואטסאפ:</p>
     <a class="btn" href="https://wa.me/972522798180">שליחת הודעה בוואטסאפ</a>
     <p style="margin-top:28px"><a class="tel" href="tel:0522798180">052-279-8180</a></p>
   </div>
@@ -226,6 +246,28 @@ document.querySelectorAll('.car').forEach(function(c){
   if(nx)nx.addEventListener('click',function(){go(idx()+1)});
   if(pv)pv.addEventListener('click',function(){go(idx()-1)});
 });
+</script>
+<script>
+(function(){
+var b=document.getElementById('lb');if(!b)return;
+b.addEventListener('click',function(){
+  var n=document.getElementById('ln').value.trim(),ph=document.getElementById('lp').value.trim(),m=document.getElementById('lmsg');
+  if(document.getElementById('lh').value){return}
+  if(!n||!ph){m.textContent='נא למלא שם וטלפון';return}
+  b.disabled=true;m.textContent='שולחת...';
+  fetch('https://otgmpkbvimwdjnrazmma.supabase.co/rest/v1/inquiries',{
+    method:'POST',
+    headers:{'apikey':'sb_publishable_g_HxF6lH60PAlRVQThugCA_axEs49H5','Content-Type':'application/json','Prefer':'return=minimal'},
+    body:JSON.stringify({full_name:n,phone:ph,service:document.getElementById('ls').value,message:document.getElementById('lm').value.trim()||null})
+  }).then(function(r){
+    if(!r.ok)throw new Error(r.status);
+    m.textContent='תודה! קיבלנו את הפרטים ונחזור אלייך בקרוב.';
+    ['ln','lp','lm'].forEach(function(i){document.getElementById(i).value=''});
+  }).catch(function(){
+    m.textContent='לא הצלחנו לשלוח. אפשר לפנות אלינו בוואטסאפ.';
+  }).then(function(){b.disabled=false});
+});
+})();
 </script>
 </body>
 </html>

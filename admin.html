@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>InbaLashes | ניהול</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff7f9;--sf:#fde9ef;--ink:#4a2433;--mu:#86606f;--ac:#b84a70;--ln:#f4cfdb;--wh:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 Heebo,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.hide{display:none!important}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-weight:500}
+.btn.g{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+.btn.s{padding:3px 10px;font-size:14px}
+#login{max-width:340px;margin:12vh auto;padding:0 20px}
+#login h1{font-size:1.9rem;margin:0 0 4px}
+#login p{color:var(--mu);margin:0 0 20px}
+input,select,textarea{width:100%;background:var(--wh);border:1px solid var(--ln);border-radius:8px;padding:9px 11px}
+label{display:block;margin:0 0 12px;font-size:14px;color:var(--mu)}
+label input,label select,label textarea{margin-top:4px;color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid var(--ln);background:var(--sf);position:sticky;top:0;z-index:5}
+header b{font-size:1.2rem}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:none;border:0;border-radius:8px;padding:6px 14px;cursor:pointer;color:var(--mu)}
+nav button.on{background:var(--ac);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:22px}
+.bar{display:flex;gap:10px;margin-bottom:14px}
+.bar input{max-width:320px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:26px}
+.stat{background:var(--sf);border-radius:12px;padding:16px 18px}
+.stat b{display:block;font-size:2.1rem;line-height:1.2}
+.stat span{color:var(--mu)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:26px}
+h2{font-size:1.15rem;margin:0 0 10px}
+.li{padding:9px 0;border-bottom:1px solid var(--ln)}
+.li small{color:var(--mu);display:block}
+.wrap{overflow-x:auto;border:1px solid var(--ln);border-radius:12px;background:var(--wh)}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--ln);vertical-align:top}
+th{background:var(--sf);font-weight:500;font-size:14px;color:var(--mu)}
+tr:last-child td{border-bottom:0}
+td.a{white-space:nowrap}
+td.a .btn{margin-inline-start:4px}
+td select{width:auto;padding:3px 6px}
+.empty{padding:26px;text-align:center;color:var(--mu)}
+dialog{border:0;border-radius:14px;padding:22px;width:min(480px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(74,36,51,.45)}
+.row{display:flex;gap:8px;justify-content:flex-start;margin-top:8px}
+#toast{position:fixed;bottom:18px;inset-inline:0;margin:auto;width:max-content;max-width:90vw;background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+.err{color:#b3261e;font-size:14px;min-height:20px}
+</style>
+</head>
+<body>
+
+<section id="login" class="hide">
+  <h1>InbaLashes</h1>
+  <p>כניסה לניהול הלקוחות</p>
+  <label>אימייל<input id="em" type="email" autocomplete="username" dir="ltr"></label>
+  <label>סיסמה<input id="pw" type="password" autocomplete="current-password" dir="ltr"></label>
+  <div class="err" id="lerr"></div>
+  <button class="btn" onclick="login()">כניסה</button>
+</section>
+
+<section id="app" class="hide">
+  <header>
+    <b>InbaLashes | ניהול</b>
+    <nav id="nav"></nav>
+    <button class="btn g s" onclick="logout()">יציאה</button>
+  </header>
+  <main id="main"></main>
+</section>
+
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb=supabase.createClient('https://otgmpkbvimwdjnrazmma.supabase.co','sb_publishable_g_HxF6lH60PAlRVQThugCA_axEs49H5');
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fd=d=>d?new Date(d).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):'';
+const lv=i=>i?new Date(new Date(i)-new Date(i).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
+const ST={inquiries:{new:'חדשה',contacted:'נוצר קשר',closed:'סגורה'},orders:{scheduled:'נקבע',done:'בוצע',cancelled:'בוטל'}};
+const TABS={home:'סיכום',customers:'לקוחות',inquiries:'פניות',orders:'הזמנות'};
+const ONE={customers:'לקוחה',inquiries:'פנייה',orders:'הזמנה'};
+const F={
+ customers:[['full_name','שם מלא','text',1],['phone','טלפון','tel'],['email','אימייל','email'],['notes','הערות','textarea']],
+ inquiries:[['full_name','שם','text'],['phone','טלפון','tel'],['service','שירות','text'],['message','הודעה','textarea'],['status','סטטוס','select']],
+ orders:[['customer_id','לקוחה','cust',1],['service','שירות','text',1],['price','מחיר (₪)','number'],['appointment_at','תאריך ושעה','datetime-local'],['status','סטטוס','select'],['notes','הערות','textarea']]
+};
+let D={customers:[],inquiries:[],orders:[]},tab='home',q='';
+const cname=id=>(D.customers.find(c=>c.id===id)||{}).full_name||'';
+const stSel=r=>`<select onchange="setSt('${r.id}',this.value)">`+Object.entries(ST[tab]).map(([k,v])=>`<option value="${k}"${r.status===k?' selected':''}>${v}</option>`).join('')+'</select>';
+const COLS={
+ customers:[['שם',r=>esc(r.full_name)],['טלפון',r=>esc(r.phone)],['אימייל',r=>esc(r.email)],['הערות',r=>esc(r.notes)]],
+ inquiries:[['תאריך',r=>fd(r.created_at)],['שם',r=>esc(r.full_name)],['טלפון',r=>esc(r.phone)],['שירות',r=>esc(r.service)],['הודעה',r=>esc(r.message)],['סטטוס',stSel]],
+ orders:[['לקוחה',r=>esc(cname(r.customer_id))],['שירות',r=>esc(r.service)],['תור',r=>fd(r.appointment_at)],['מחיר',r=>r.price!=null?'₪'+r.price:''],['סטטוס',stSel]]
+};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),3000)}
+
+async function login(){
+ $('#lerr').textContent='';
+ const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
+ if(error){$('#lerr').textContent='האימייל או הסיסמה לא נכונים';return}
+ start();
+}
+async function logout(){await sb.auth.signOut();$('#app').classList.add('hide');$('#login').classList.remove('hide')}
+async function start(){
+ $('#login').classList.add('hide');$('#app').classList.remove('hide');
+ $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}" onclick="go('${k}')">${v}</button>`).join('');
+ await load();
+}
+async function load(){
+ const r=await Promise.all(['customers','inquiries','orders'].map(t=>sb.from(t).select('*').order('created_at',{ascending:false})));
+ ['customers','inquiries','orders'].forEach((t,i)=>{if(r[i].error)toast('שגיאה בטעינה: '+r[i].error.message);else D[t]=r[i].data});
+ render();
+}
+function go(t){tab=t;q='';render()}
+function render(){
+ document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+ $('#main').innerHTML=tab==='home'?home():list(tab);
+}
+function home(){
+ const now=new Date();
+ const up=D.orders.filter(o=>o.status==='scheduled'&&o.appointment_at&&new Date(o.appointment_at)>=now).sort((a,b)=>new Date(a.appointment_at)-new Date(b.appointment_at));
+ const nw=D.inquiries.filter(i=>i.status==='new');
+ const rev=D.orders.filter(o=>o.status==='done').reduce((s,o)=>s+(+o.price||0),0);
+ const mon=D.orders.filter(o=>o.status==='done'&&o.appointment_at&&new Date(o.appointment_at).getMonth()===now.getMonth()&&new Date(o.appointment_at).getFullYear()===now.getFullYear()).reduce((s,o)=>s+(+o.price||0),0);
+ const st=(n,l)=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`;
+ return `<div class="stats">${st(D.customers.length,'לקוחות')}${st(nw.length,'פניות חדשות')}${st(up.length,'תורים קרובים')}${st('₪'+mon.toLocaleString('he-IL'),'הכנסות החודש')}${st('₪'+rev.toLocaleString('he-IL'),'הכנסות סה״כ')}</div>
+ <div class="two"><div><h2>התורים הקרובים</h2>${up.slice(0,6).map(o=>`<div class="li">${esc(cname(o.customer_id))} · ${esc(o.service)}<small>${fd(o.appointment_at)}</small></div>`).join('')||'<div class="empty">אין תורים קרובים</div>'}</div>
+ <div><h2>פניות חדשות</h2>${nw.slice(0,6).map(i=>`<div class="li">${esc(i.full_name||'ללא שם')} · ${esc(i.phone)}<small>${esc(i.service)} ${esc(i.message)}</small></div>`).join('')||'<div class="empty">אין פניות חדשות</div>'}</div></div>`;
+}
+function list(t){
+ const rows=D[t].filter(r=>!q||JSON.stringify(r).toLowerCase().includes(q.toLowerCase())||cname(r.customer_id).toLowerCase().includes(q.toLowerCase()));
+ const c=COLS[t];
+ return `<div class="bar"><input placeholder="חיפוש" value="${esc(q)}" oninput="q=this.value;keep()" aria-label="חיפוש"><button class="btn" onclick="openForm('${t}')">הוספת ${ONE[t]}</button></div>
+ <div class="wrap">${rows.length?`<table><thead><tr>${c.map(x=>`<th>${x[0]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r=>`<tr>${c.map(x=>`<td>${x[1](r)}</td>`).join('')}<td class="a"><button class="btn g s" onclick="openForm('${t}','${r.id}')">עריכה</button>${t==='inquiries'&&!r.customer_id?`<button class="btn g s" onclick="toCust('${r.id}')">הפיכה ללקוחה</button>`:''}<button class="btn g s" onclick="del('${t}','${r.id}')">מחיקה</button></td></tr>`).join('')}</tbody></table>`:`<div class="empty">אין עדיין נתונים. לחצי על ״הוספת ${ONE[t]}״.</div>`}</div>`;
+}
+function keep(){const i=document.activeElement,p=i.selectionStart;render();const n=$('.bar input');n.focus();n.setSelectionRange(p,p)}
+async function setSt(id,v){const {error}=await sb.from(tab).update({status:v}).eq('id',id);if(error)toast(error.message);else load()}
+async function del(t,id){
+ if(!confirm('למחוק? אי אפשר לשחזר.'))return;
+ const {error}=await sb.from(t).delete().eq('id',id);
+ if(error)toast(error.message);else{toast('נמחק');load()}
+}
+async function toCust(id){
+ const i=D.inquiries.find(x=>x.id===id);
+ const {data,error}=await sb.from('customers').insert({full_name:i.full_name||'ללא שם',phone:i.phone}).select().single();
+ if(error)return toast(error.message);
+ await sb.from('inquiries').update({customer_id:data.id,status:'contacted'}).eq('id',id);
+ toast('נוספה ללקוחות');load();
+}
+function openForm(t,id){
+ const r=id?D[t].find(x=>x.id===id):{status:t==='orders'?'scheduled':'new'};
+ const f=F[t].map(([k,l,ty,req])=>{
+  const v=r[k]??'',a=`data-k="${k}"${req?' required':''}`;
+  let el;
+  if(ty==='textarea')el=`<textarea ${a} rows="3">${esc(v)}</textarea>`;
+  else if(ty==='select')el=`<select ${a}>`+Object.entries(ST[t]).map(([s,n])=>`<option value="${s}"${v===s?' selected':''}>${n}</option>`).join('')+'</select>';
+  else if(ty==='cust')el=`<select ${a}><option value="">בחרי לקוחה</option>`+D.customers.map(c=>`<option value="${c.id}"${v===c.id?' selected':''}>${esc(c.full_name)}</option>`).join('')+'</select>';
+  else el=`<input type="${ty}" ${a} value="${esc(ty==='datetime-local'?lv(v):v)}"${ty==='number'?' step="any"':''}>`;
+  return `<label>${l}${req?' *':''}${el}</label>`;
+ }).join('');
+ $('#dlg').innerHTML=`<h2>${id?'עריכת':'הוספת'} ${ONE[t]}</h2>${f}<div class="row"><button class="btn" onclick="save('${t}','${id||''}')">שמירה</button><button class="btn g" onclick="$('#dlg').close()">ביטול</button></div>`;
+ $('#dlg').showModal();
+}
+async function save(t,id){
+ const o={};let bad=false;
+ document.querySelectorAll('#dlg [data-k]').forEach(e=>{
+  let v=e.value.trim();
+  if(e.required&&!v)bad=true;
+  if(v==='')v=null;else if(e.type==='number')v=+v;else if(e.type==='datetime-local')v=new Date(v).toISOString();
+  o[e.dataset.k]=v;
+ });
+ if(bad)return toast('יש למלא את שדות החובה');
+ const {error}=id?await sb.from(t).update(o).eq('id',id):await sb.from(t).insert(o);
+ if(error)return toast(error.message);
+ $('#dlg').close();toast('נשמר');load();
+}
+sb.auth.getSession().then(({data})=>{if(data.session)start();else $('#login').classList.remove('hide')});
+$('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')login()});
+</script>
+</body>
+</html>
