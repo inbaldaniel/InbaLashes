@@ -85,18 +85,20 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fd=d=>d?new Date(d).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):'';
 const lv=i=>i?new Date(new Date(i)-new Date(i).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
-const ST={inquiries:{new:'חדשה',contacted:'נוצר קשר',closed:'סגורה'},orders:{scheduled:'נקבע',done:'בוצע',cancelled:'בוטל'}};
-const TABS={home:'סיכום',customers:'לקוחות',inquiries:'פניות',orders:'הזמנות',club:'מועדון'};
-const ONE={customers:'לקוחה',inquiries:'פנייה',orders:'הזמנה'};
+const ST={inquiries:{new:'חדשה',contacted:'נוצר קשר',closed:'סגורה'},orders:{scheduled:'נקבע',done:'בוצע',cancelled:'בוטל'},bookings:{booked:'נקבע',done:'בוצע',cancelled:'בוטל'}};
+const TABS={home:'סיכום',bookings:'תורים',customers:'לקוחות',inquiries:'פניות',orders:'הזמנות',club:'מועדון'};
+const ONE={bookings:'תור',customers:'לקוחה',inquiries:'פנייה',orders:'הזמנה'};
 const F={
+ bookings:[['full_name','שם','text',1],['phone','טלפון','tel',1],['service','טיפול','text',1],['slot_start','תאריך ושעה','datetime-local',1],['status','סטטוס','select'],['notes','הערות','textarea']],
  customers:[['full_name','שם מלא','text',1],['phone','טלפון','tel'],['email','אימייל','email'],['notes','הערות','textarea']],
  inquiries:[['full_name','שם','text'],['phone','טלפון','tel'],['service','שירות','text'],['message','הודעה','textarea'],['status','סטטוס','select']],
  orders:[['customer_id','לקוחה','cust',1],['service','שירות','text',1],['price','מחיר (₪)','number'],['appointment_at','תאריך ושעה','datetime-local'],['status','סטטוס','select'],['notes','הערות','textarea']]
 };
-let D={customers:[],inquiries:[],orders:[]},tab='home',q='';
+let D={customers:[],inquiries:[],orders:[],bookings:[]},tab='home',q='';
 const cname=id=>(D.customers.find(c=>c.id===id)||{}).full_name||'';
 const stSel=r=>`<select onchange="setSt('${r.id}',this.value)">`+Object.entries(ST[tab]).map(([k,v])=>`<option value="${k}"${r.status===k?' selected':''}>${v}</option>`).join('')+'</select>';
 const COLS={
+ bookings:[['תור',r=>fd(r.slot_start)],['שם',r=>esc(r.full_name)],['טלפון',r=>esc(r.phone)],['טיפול',r=>esc(r.service)],['סטטוס',stSel]],
  customers:[['שם',r=>esc(r.full_name)],['טלפון',r=>esc(r.phone)],['אימייל',r=>esc(r.email)],['הערות',r=>esc(r.notes)]],
  inquiries:[['תאריך',r=>fd(r.created_at)],['שם',r=>esc(r.full_name)],['טלפון',r=>esc(r.phone)],['שירות',r=>esc(r.service)],['הודעה',r=>esc(r.message)],['סטטוס',stSel]],
  orders:[['לקוחה',r=>esc(cname(r.customer_id))],['שירות',r=>esc(r.service)],['תור',r=>fd(r.appointment_at)],['מחיר',r=>r.price!=null?'₪'+r.price:''],['סטטוס',stSel]]
@@ -116,8 +118,9 @@ async function start(){
  await load();
 }
 async function load(){
- const r=await Promise.all(['customers','inquiries','orders'].map(t=>sb.from(t).select('*').order('created_at',{ascending:false})));
- ['customers','inquiries','orders'].forEach((t,i)=>{if(r[i].error)toast('שגיאה בטעינה: '+r[i].error.message);else D[t]=r[i].data});
+ const TB=['customers','inquiries','orders','bookings'],r=await Promise.all(TB.map(t=>sb.from(t).select('*').order('created_at',{ascending:false})));
+ TB.forEach((t,i)=>{if(r[i].error){if(t!=='bookings')toast('שגיאה בטעינה: '+r[i].error.message)}else D[t]=r[i].data});
+ const nw=Date.now(),ft=D.bookings.filter(b=>new Date(b.slot_start)>=nw).sort((a,b)=>new Date(a.slot_start)-new Date(b.slot_start)),ps=D.bookings.filter(b=>new Date(b.slot_start)<nw).sort((a,b)=>new Date(b.slot_start)-new Date(a.slot_start));D.bookings=ft.concat(ps);
  render();
 }
 function go(t){tab=t;q='';render()}
@@ -127,20 +130,20 @@ function render(){
 }
 function home(){
  const now=new Date();
- const up=D.orders.filter(o=>o.status==='scheduled'&&o.appointment_at&&new Date(o.appointment_at)>=now).sort((a,b)=>new Date(a.appointment_at)-new Date(b.appointment_at));
+ const up=[...D.orders.filter(o=>o.status==='scheduled'&&o.appointment_at&&new Date(o.appointment_at)>=now).map(o=>({n:cname(o.customer_id),s:o.service,d:o.appointment_at})),...D.bookings.filter(b=>b.status==='booked'&&new Date(b.slot_start)>=now).map(b=>({n:b.full_name,s:b.service,d:b.slot_start}))].sort((a,b)=>new Date(a.d)-new Date(b.d));
  const nw=D.inquiries.filter(i=>i.status==='new');
  const rev=D.orders.filter(o=>o.status==='done').reduce((s,o)=>s+(+o.price||0),0);
  const mon=D.orders.filter(o=>o.status==='done'&&o.appointment_at&&new Date(o.appointment_at).getMonth()===now.getMonth()&&new Date(o.appointment_at).getFullYear()===now.getFullYear()).reduce((s,o)=>s+(+o.price||0),0);
  const st=(n,l)=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`;
  return `<div class="stats">${st(D.customers.length,'לקוחות')}${st(nw.length,'פניות חדשות')}${st(up.length,'תורים קרובים')}${st('₪'+mon.toLocaleString('he-IL'),'הכנסות החודש')}${st('₪'+rev.toLocaleString('he-IL'),'הכנסות סה״כ')}</div>
- <div class="two"><div><h2>התורים הקרובים</h2>${up.slice(0,6).map(o=>`<div class="li">${esc(cname(o.customer_id))} · ${esc(o.service)}<small>${fd(o.appointment_at)}</small></div>`).join('')||'<div class="empty">אין תורים קרובים</div>'}</div>
+ <div class="two"><div><h2>התורים הקרובים</h2>${up.slice(0,6).map(o=>`<div class="li">${esc(o.n)} · ${esc(o.s)}<small>${fd(o.d)}</small></div>`).join('')||'<div class="empty">אין תורים קרובים</div>'}</div>
  <div><h2>פניות חדשות</h2>${nw.slice(0,6).map(i=>`<div class="li">${esc(i.full_name||'ללא שם')} · ${esc(i.phone)}<small>${esc(i.service)} ${esc(i.message)}</small></div>`).join('')||'<div class="empty">אין פניות חדשות</div>'}</div></div>`;
 }
 function list(t){
  const rows=D[t].filter(r=>!q||JSON.stringify(r).toLowerCase().includes(q.toLowerCase())||cname(r.customer_id).toLowerCase().includes(q.toLowerCase()));
  const c=COLS[t];
  return `<div class="bar"><input placeholder="חיפוש" value="${esc(q)}" oninput="q=this.value;keep()" aria-label="חיפוש"><button class="btn" onclick="openForm('${t}')">הוספת ${ONE[t]}</button></div>
- <div class="wrap">${rows.length?`<table><thead><tr>${c.map(x=>`<th>${x[0]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r=>`<tr>${c.map(x=>`<td>${x[1](r)}</td>`).join('')}<td class="a"><button class="btn g s" onclick="openForm('${t}','${r.id}')">עריכה</button>${t==='orders'?`<button class="btn g s" onclick="thanks('${r.id}')">כרטיס תודה</button>`:''}${t==='customers'?`<button class="btn g s" onclick="card('${r.id}')">כרטיס מועדון</button>`:''}${t==='inquiries'&&!r.customer_id?`<button class="btn g s" onclick="toCust('${r.id}')">הפיכה ללקוחה</button>`:''}<button class="btn g s" onclick="del('${t}','${r.id}')">מחיקה</button></td></tr>`).join('')}</tbody></table>`:`<div class="empty">אין עדיין נתונים. לחצי על ״הוספת ${ONE[t]}״.</div>`}</div>`;
+ <div class="wrap">${rows.length?`<table><thead><tr>${c.map(x=>`<th>${x[0]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r=>`<tr>${c.map(x=>`<td>${x[1](r)}</td>`).join('')}<td class="a"><button class="btn g s" onclick="openForm('${t}','${r.id}')">עריכה</button>${t==='orders'?`<button class="btn g s" onclick="thanks('${r.id}')">כרטיס תודה</button>`:''}${t==='bookings'&&r.status==='booked'?`<button class="btn s" onclick="doneB('${r.id}')">בוצע</button><button class="btn g s" onclick="remind('${r.id}')">תזכורת</button>`:''}${t==='customers'?`<button class="btn g s" onclick="card('${r.id}')">כרטיס מועדון</button>`:''}${t==='inquiries'&&!r.customer_id?`<button class="btn g s" onclick="toCust('${r.id}')">הפיכה ללקוחה</button>`:''}<button class="btn g s" onclick="del('${t}','${r.id}')">מחיקה</button></td></tr>`).join('')}</tbody></table>`:`<div class="empty">אין עדיין נתונים. לחצי על ״הוספת ${ONE[t]}״.</div>`}</div>`;
 }
 const isG=o=>/מתנה/.test(o.service||'');
 const done=id=>D.orders.filter(o=>o.customer_id===id&&o.status==='done'&&!isG(o)).length;
@@ -170,6 +173,17 @@ function thanks(id){
  const o=D.orders.find(x=>x.id===id),c=D.customers.find(x=>x.id===o.customer_id)||{};
  sendWa(c,`היי ${c.full_name||''} 🌸 תודה שהגעת ל-InbaLashes! כדי לשמור על התוצאה, כדאי להימנע ממים ומאיפור באזור ב-24 השעות הקרובות.\n\nכרטיס ה-VIP שלך: ${stamps(c.id)} ${clubTxt(c.id)}\n\nנשמח לשמוע איך היה: שלחי לנו דירוג מ-1 עד 5 ומשוב קצר 💬`);
 }
+async function doneB(id){
+ const b=D.bookings.find(x=>x.id===id),pr=prompt('מחיר הטיפול בש״ח (אפשר להשאיר ריק):','');
+ if(pr===null)return;
+ let c=D.customers.find(x=>wan(x.phone)===wan(b.phone));
+ if(!c){const r=await sb.from('customers').insert({full_name:b.full_name,phone:b.phone}).select().single();if(r.error)return toast(r.error.message);c=r.data}
+ const r2=await sb.from('orders').insert({customer_id:c.id,service:b.service,price:pr.trim()===''?null:+pr,appointment_at:b.slot_start,status:'done'});
+ if(r2.error)return toast(r2.error.message);
+ await sb.from('bookings').update({status:'done'}).eq('id',id);
+ toast('הטיפול נרשם בהזמנות והתור סומן כבוצע');load();
+}
+function remind(id){const b=D.bookings.find(x=>x.id===id);sendWa({phone:b.phone},`היי ${b.full_name} 🌸 תזכורת לתור שלך ב-InbaLashes: ${fd(b.slot_start)}. רפאל איתן 11, רמלה. נשמח לראות אותך!`)}
 function keep(){const i=document.activeElement,p=i.selectionStart;render();const n=$('.bar input');n.focus();n.setSelectionRange(p,p)}
 async function setSt(id,v){const {error}=await sb.from(tab).update({status:v}).eq('id',id);if(error)toast(error.message);else load()}
 async function del(t,id){
@@ -185,7 +199,7 @@ async function toCust(id){
  toast('נוספה ללקוחות');load();
 }
 function openForm(t,id){
- const r=id?D[t].find(x=>x.id===id):{status:t==='orders'?'scheduled':'new'};
+ const r=id?D[t].find(x=>x.id===id):{status:t==='orders'?'scheduled':t==='bookings'?'booked':'new'};
  const f=F[t].map(([k,l,ty,req])=>{
   const v=r[k]??'',a=`data-k="${k}"${req?' required':''}`;
   let el;
