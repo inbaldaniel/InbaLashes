@@ -86,7 +86,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fd=d=>d?new Date(d).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):'';
 const lv=i=>i?new Date(new Date(i)-new Date(i).getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
 const ST={inquiries:{new:'חדשה',contacted:'נוצר קשר',closed:'סגורה'},orders:{scheduled:'נקבע',done:'בוצע',cancelled:'בוטל'}};
-const TABS={home:'סיכום',customers:'לקוחות',inquiries:'פניות',orders:'הזמנות'};
+const TABS={home:'סיכום',customers:'לקוחות',inquiries:'פניות',orders:'הזמנות',club:'מועדון'};
 const ONE={customers:'לקוחה',inquiries:'פנייה',orders:'הזמנה'};
 const F={
  customers:[['full_name','שם מלא','text',1],['phone','טלפון','tel'],['email','אימייל','email'],['notes','הערות','textarea']],
@@ -123,7 +123,7 @@ async function load(){
 function go(t){tab=t;q='';render()}
 function render(){
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
- $('#main').innerHTML=tab==='home'?home():list(tab);
+ $('#main').innerHTML=tab==='home'?home():tab==='club'?club():list(tab);
 }
 function home(){
  const now=new Date();
@@ -140,7 +140,35 @@ function list(t){
  const rows=D[t].filter(r=>!q||JSON.stringify(r).toLowerCase().includes(q.toLowerCase())||cname(r.customer_id).toLowerCase().includes(q.toLowerCase()));
  const c=COLS[t];
  return `<div class="bar"><input placeholder="חיפוש" value="${esc(q)}" oninput="q=this.value;keep()" aria-label="חיפוש"><button class="btn" onclick="openForm('${t}')">הוספת ${ONE[t]}</button></div>
- <div class="wrap">${rows.length?`<table><thead><tr>${c.map(x=>`<th>${x[0]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r=>`<tr>${c.map(x=>`<td>${x[1](r)}</td>`).join('')}<td class="a"><button class="btn g s" onclick="openForm('${t}','${r.id}')">עריכה</button>${t==='inquiries'&&!r.customer_id?`<button class="btn g s" onclick="toCust('${r.id}')">הפיכה ללקוחה</button>`:''}<button class="btn g s" onclick="del('${t}','${r.id}')">מחיקה</button></td></tr>`).join('')}</tbody></table>`:`<div class="empty">אין עדיין נתונים. לחצי על ״הוספת ${ONE[t]}״.</div>`}</div>`;
+ <div class="wrap">${rows.length?`<table><thead><tr>${c.map(x=>`<th>${x[0]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r=>`<tr>${c.map(x=>`<td>${x[1](r)}</td>`).join('')}<td class="a"><button class="btn g s" onclick="openForm('${t}','${r.id}')">עריכה</button>${t==='orders'?`<button class="btn g s" onclick="thanks('${r.id}')">כרטיס תודה</button>`:''}${t==='customers'?`<button class="btn g s" onclick="card('${r.id}')">כרטיס מועדון</button>`:''}${t==='inquiries'&&!r.customer_id?`<button class="btn g s" onclick="toCust('${r.id}')">הפיכה ללקוחה</button>`:''}<button class="btn g s" onclick="del('${t}','${r.id}')">מחיקה</button></td></tr>`).join('')}</tbody></table>`:`<div class="empty">אין עדיין נתונים. לחצי על ״הוספת ${ONE[t]}״.</div>`}</div>`;
+}
+const isG=o=>/מתנה/.test(o.service||'');
+const done=id=>D.orders.filter(o=>o.customer_id===id&&o.status==='done'&&!isG(o)).length;
+const used=id=>D.orders.filter(o=>o.customer_id===id&&isG(o)&&o.status!=='cancelled').length;
+const avail=id=>Math.max(0,Math.floor(done(id)/5)-used(id));
+const wan=p=>{p=String(p||'').replace(/\D/g,'');return p.startsWith('0')?'972'+p.slice(1):p};
+const stamps=id=>{const k=avail(id)>0?5:done(id)%5;return '●'.repeat(k)+'○'.repeat(5-k)};
+const clubTxt=id=>avail(id)>0?'🎁 מגיע לך ניקוי גבות במתנה!':'עוד '+(5-done(id)%5)+' טיפולים לניקוי גבות במתנה';
+function sendWa(c,m){if(!c||!c.phone)return toast('אין טלפון ללקוחה');window.open('https://wa.me/'+wan(c.phone)+'?text='+encodeURIComponent(m),'_blank')}
+function club(){
+ const rows=[...D.customers].sort((a,b)=>done(b.id)-done(a.id));
+ return `<h2>מועדון VIP: כל 5 טיפולים, ניקוי גבות במתנה</h2><div class="wrap">${rows.length?`<table><thead><tr><th>שם</th><th>טלפון</th><th>טיפולים</th><th>כרטיס</th><th>מצב</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(c.full_name)}</td><td>${esc(c.phone)}</td><td>${done(c.id)}</td><td dir="ltr">${stamps(c.id)}</td><td>${avail(c.id)>0?'🎁 מתנה זמינה'+(avail(c.id)>1?' ×'+avail(c.id):''):'עוד '+(5-done(c.id)%5)}</td><td class="a"><button class="btn g s" onclick="card('${c.id}')">כרטיס VIP</button>${avail(c.id)>0?`<button class="btn s" onclick="redeem('${c.id}')">מימוש מתנה</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">אין עדיין לקוחות</div>'}</div><p style="color:var(--mu)">טיפול נספר כשסטטוס ההזמנה ״בוצע״. מימוש מתנה יוצר הזמנה של ניקוי גבות במתנה ומוריד אותה מהיתרה.</p>`;
+}
+function card(id){
+ const c=D.customers.find(x=>x.id===id);
+ $('#dlg').innerHTML=`<div style="background:linear-gradient(135deg,#3a1c28,#8a3558);border:2px solid #d4af37;color:#fff;border-radius:16px;padding:20px;text-align:center"><div style="color:#f3d779;letter-spacing:3px">★ VIP ★ InbaLashes</div><h2 style="margin:8px 0;font-size:1.5rem">${esc(c.full_name)}</h2><div dir="ltr" style="font-size:2rem;letter-spacing:6px">${stamps(id)}</div><div style="margin-top:8px">${clubTxt(id)}</div></div><div class="row"><button class="btn" onclick="clubSend('${id}')">שליחה בוואטסאפ</button><button class="btn g" onclick="$('#dlg').close()">סגירה</button></div>`;
+ $('#dlg').showModal();
+}
+async function redeem(id){
+ if(!confirm('לממש ניקוי גבות במתנה ללקוחה?'))return;
+ const {error}=await sb.from('orders').insert({customer_id:id,service:'ניקוי גבות (מתנה)',price:0,status:'done',appointment_at:new Date().toISOString()});
+ if(error)return toast(error.message);
+ toast('המתנה מומשה');load();
+}
+function clubSend(id){const c=D.customers.find(x=>x.id===id);sendWa(c,`היי ${c.full_name} 💖 כרטיס ה-VIP שלך ב-InbaLashes: ${stamps(id)} ${clubTxt(id)}`)}
+function thanks(id){
+ const o=D.orders.find(x=>x.id===id),c=D.customers.find(x=>x.id===o.customer_id)||{};
+ sendWa(c,`היי ${c.full_name||''} 🌸 תודה שהגעת ל-InbaLashes! כדי לשמור על התוצאה, כדאי להימנע ממים ומאיפור באזור ב-24 השעות הקרובות.\n\nכרטיס ה-VIP שלך: ${stamps(c.id)} ${clubTxt(c.id)}\n\nנשמח לשמוע איך היה: שלחי לנו דירוג מ-1 עד 5 ומשוב קצר 💬`);
 }
 function keep(){const i=document.activeElement,p=i.selectionStart;render();const n=$('.bar input');n.focus();n.setSelectionRange(p,p)}
 async function setSt(id,v){const {error}=await sb.from(tab).update({status:v}).eq('id',id);if(error)toast(error.message);else load()}
